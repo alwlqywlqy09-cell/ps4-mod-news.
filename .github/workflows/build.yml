@@ -1,4 +1,4 @@
-name: Build PS4 GoldHEN PRX
+name: Build Custom PS4 PRX
 
 on:
   push:
@@ -9,6 +9,9 @@ jobs:
   build-prx:
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Install LLVM 18 and build tools
         run: |
           sudo apt-get update
@@ -29,22 +32,24 @@ jobs:
           rm toolchain.tar.gz
           echo "OO_PS4_TOOLCHAIN=/opt/openorbis/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
 
-      - name: Build PRX (gamepad_helper.prx)
+      - name: Build GoldHEN Plugins SDK
         run: |
-          mkdir -p /tmp/gh_plugins
-          cd /tmp/gh_plugins
-          git clone --recursive https://github.com/GoldHEN/GoldHEN_Plugins_Repository.git
-          export GOLDHEN_SDK="/tmp/gh_plugins/GoldHEN_Plugins_SDK"
-          git clone https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git "$GOLDHEN_SDK"
-          make -C GoldHEN_Plugins_Repository build_sdk
-          mkdir -p GoldHEN_Plugins_Repository/bin/plugins/prx_final GoldHEN_Plugins_Repository/bin/plugins/elf_final
-          make -C GoldHEN_Plugins_Repository/plugin_src/gamepad_helper DEBUG=0 PRINTF=1
-          PRX_FILE=$(find GoldHEN_Plugins_Repository -name "gamepad_helper.prx" | head -n 1)
-          cp "$PRX_FILE" "$GITHUB_WORKSPACE/gamepad_helper.prx"
+          git clone https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git /tmp/GoldHEN_Plugins_SDK
+          make -C /tmp/GoldHEN_Plugins_SDK PRINTF=1
+          echo "GOLDHEN_SDK=/tmp/GoldHEN_Plugins_SDK" >> "$GITHUB_ENV"
+
+      - name: Fix folder structure if needed
+        run: |
+          mkdir -p src
+          if [ -f main.c ] && [ ! -f src/main.c ]; then mv main.c src/main.c; fi
+          if [ -f main.cpp ] && [ ! -f src/main.cpp ]; then mv main.cpp src/main.cpp; fi
+
+      - name: Build PRX
+        run: make
 
       - name: Upload PRX Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ps4-gamepad-prx
+          name: ps4-custom-prx
           path: "*.prx"
           if-no-files-found: error
